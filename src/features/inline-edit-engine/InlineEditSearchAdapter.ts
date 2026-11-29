@@ -272,6 +272,7 @@ export class InlineEditSearchBridge {
 	private suppressHostSelection = false;
 	private activeQuery: InlineEditSearchInput | null = null;
 	private activeParticipantFingerprint: string | null = null;
+	private lastRefreshedFingerprint: string | null = null;
 	private currentParticipantId: string | null = null;
 	private disposed = false;
 
@@ -355,6 +356,9 @@ export class InlineEditSearchBridge {
 			this.searchUninstaller = around(search as any, {
 				hide: (old: any) => createSearchHideWrapper(this, old),
 			});
+			// Seed the fingerprint so the first DOM-only refresh after attaching
+			// does not restart the panel's search.
+			this.lastRefreshedFingerprint = this.getParticipantFingerprint(this.getParticipants());
 			this.attachedSearch = search;
 			this.observeSearchContainer(search);
 			return true;
@@ -581,6 +585,14 @@ export class InlineEditSearchBridge {
 		) {
 			return;
 		}
+		// A host-only note never aggregates, so activeQuery stays null and the
+		// check above cannot apply. onSearchInput also clears
+		// activeParticipantFingerprint, so track the last refreshed fingerprint
+		// separately to skip DOM-only refreshes in that case too.
+		if (participantFingerprint === this.lastRefreshedFingerprint) {
+			return;
+		}
+		this.lastRefreshedFingerprint = participantFingerprint;
 		this.activeParticipantFingerprint = participantFingerprint;
 
 		this.clearEmbedHighlights();
