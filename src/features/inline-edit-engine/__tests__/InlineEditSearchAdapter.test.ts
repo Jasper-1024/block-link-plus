@@ -642,6 +642,67 @@ describe("InlineEditSearchBridge", () => {
 		bridge.dispose();
 	});
 
+	test("does not restart the native search for a DOM-only refresh in a note without embeds", () => {
+		const host = createEditor("hello hello");
+		const participants = [runtimeParticipant("host", "hello hello", host.editor)];
+		const search = { editor: host.editor,
+			isActive: true,
+			onSearchInput: jest.fn(),
+			updateCount: jest.fn(),
+			hide: jest.fn(),
+		};
+		const bridge = new InlineEditSearchBridge({
+			editor: host.editor,
+			getParticipants: () => participants,
+			navigate: jest.fn(),
+		});
+		expect(bridge.install()).toBe(true);
+
+		// A host-only note never aggregates, so the native cursor is returned
+		// and no active query is recorded.
+		expect(bridge.canAggregate()).toBe(false);
+		bridge.createSearchCursor("hello");
+		expect(bridge.attachSearch(search)).toBe(true);
+
+		// Scrolling removes CodeMirror line nodes, which triggers these
+		// refreshes. The first one after attaching must not restart either.
+		bridge.refreshActiveSearch();
+		bridge.refreshActiveSearch();
+		bridge.refreshActiveSearch();
+
+		expect(search.onSearchInput).not.toHaveBeenCalled();
+		expect(search.updateCount).not.toHaveBeenCalled();
+		bridge.dispose();
+	});
+
+	test("refreshes the native search once when a note without embeds changes", () => {
+		const host = createEditor("hello hello");
+		const participants = [runtimeParticipant("host", "hello hello", host.editor)];
+		const search = { editor: host.editor,
+			isActive: true,
+			onSearchInput: jest.fn(),
+			updateCount: jest.fn(),
+			hide: jest.fn(),
+		};
+		const bridge = new InlineEditSearchBridge({
+			editor: host.editor,
+			getParticipants: () => participants,
+			navigate: jest.fn(),
+		});
+		expect(bridge.install()).toBe(true);
+
+		bridge.createSearchCursor("hello");
+		expect(bridge.attachSearch(search)).toBe(true);
+
+		participants[0] = runtimeParticipant("host", "hello hello hello", host.editor);
+		bridge.refreshActiveSearch();
+		bridge.refreshActiveSearch();
+
+		expect(search.onSearchInput).toHaveBeenCalledTimes(1);
+		expect(search.updateCount).toHaveBeenCalledTimes(1);
+		bridge.dispose();
+	});
+
 	test("keeps the current Find order stable when a rendered embed anchor shifts", () => {
 		const host = createEditor("before em\nafter em");
 		const embed = createEditor("em em em");
