@@ -16,6 +16,7 @@ export function shouldInsertAfter(block: ListItemCache | SectionCache) {
 		return [
 			"blockquote",
 			"code",
+			"math",
 			"table",
 			"comment",
 			"footnoteDefinition",

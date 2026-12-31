@@ -55,6 +55,18 @@ describe("link-creation", () => {
 		mockGenerateRandomId.mockReset();
 	});
 
+	test("#46 keeps the closing math delimiter intact and inserts the ID in its own paragraph", () => {
+		const formula = "$$\nx = 1\n$$";
+		const following = "\n\nText between equations.\n\n$$\ny = 2\n$$";
+		const editor = new MockEditor(formula + following);
+		mockGenerateRandomId.mockReturnValueOnce("abc123");
+
+		const id = gen_insert_blocklink_singleline(section("math", 0, 2, 2), editor as any, baseSettings);
+
+		expect(id).toBe("^abc123");
+		expect(editor.getValue()).toBe(formula + "\n\n^abc123" + following);
+	});
+
 	describe("#27 list item targeting", () => {
 		test("does not reuse the first list item's id when cursor is on a later item", () => {
 			const editor = new MockEditor(["- first ^aaa111", "- second"].join("\n"));
